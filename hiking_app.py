@@ -1,4 +1,5 @@
 import os
+import datetime
 import requests
 import pandas as pd
 import streamlit as st
@@ -30,16 +31,18 @@ st.subheader("🌤️ 香港未來九天天氣與出遊建議")
 @st.cache_data(ttl=1800)
 def fetch_hk_9day_forecast():
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-    # 1. 優先連線香港天文台官方 9 天預報接口
+    
+    # 1. 優先連線香港天文台官方 9 天天氣預報 Open Data API
     try:
-        hko_url = "https://www.weather.gov.hk"
-        r = requests.get(hko_url, headers=headers, timeout=6)
-        if r.status_code == 200 and r.text.strip():
+        hko_url = "https://weather.gov.hk"
+        r = requests.get(hko_url, headers=headers, timeout=8)
+        if r.status_code == 200:
             f_list = r.json().get("weatherForecast", [])
-            if len(f_list) >= 9:
+            if f_list:
                 result = []
                 for d in f_list[:9]:
-                    d_fmt = f"{d['forecastDate'][:4]}-{d['forecastDate'][4:6]}-{d['forecastDate'][6:8]}"
+                    raw_d = str(d["forecastDate"])
+                    d_fmt = f"{raw_d[:4]}-{raw_d[4:6]}-{raw_d[6:8]}"
                     result.append({
                         "date": d_fmt,
                         "week": d["week"],
@@ -52,8 +55,13 @@ def fetch_hk_9day_forecast():
     except Exception:
         pass
 
-    # 2. 雲端備援：Open-Meteo 抓取香港尖沙咀總部未來 9 天預報
-    om_url = "https://open-meteo.com"
+    # 2. 雲端備援：Open-Meteo 抓取香港天文台（尖沙咀）未來 9 天預報
+    om_url = (
+        "https://open-meteo.com"
+        "?latitude=22.3019&longitude=114.1742"
+        "&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+        "&timezone=Asia%2FHong_Kong&forecast_days=9"
+    )
     om = requests.get(om_url, headers=headers, timeout=8).json().get("daily", {})
     weekdays_zh = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
     times = om.get("time", [])
@@ -63,11 +71,16 @@ def fetch_hk_9day_forecast():
         dt = datetime.date.fromisoformat(d_str)
         code = om["weathercode"][i]
         prob = probs[i] if (i < len(probs) and probs[i] is not None) else 0
-        if code in (0, 1): desc = "天晴乾燥，陽光充沛"
-        elif code in (2, 3): desc = "大致多雲，間中有陽光"
-        elif code in (45, 48): desc = "早晚有霧，能見度較低"
-        elif code in (51, 53, 55, 61, 63, 65, 80, 81, 82): desc = "有驟雨，山路可能濕滑"
-        else: desc = "有狂風雷暴及大雨"
+        if code in (0, 1):
+            desc = "天晴乾燥，陽光充沛"
+        elif code in (2, 3):
+            desc = "大致多雲，間中有陽光"
+        elif code in (45, 48):
+            desc = "早晚有霧，能見度較低"
+        elif code in (51, 53, 55, 61, 63, 65, 80, 81, 82):
+            desc = "有驟雨，山路可能濕滑"
+        else:
+            desc = "有狂風雷暴及大雨"
         result.append({
             "date": d_str,
             "week": weekdays_zh[dt.weekday()],
@@ -107,8 +120,10 @@ try:
                     st.warning("🌫️ **出遊建議：山區有霧，宜選熟悉大路**\n\n能見度較低，請避免前往無明顯路標的荒山野嶺。")
                 else:
                     st.success("✅ **出遊建議：非常適合行山出遊！**\n\n天色穩定舒適，長輩可安心按體力挑選心水路線，記得帶備適量食水與防曬。")
+    else:
+        st.warning("⚠️ 目前無法取得天氣預報資料，請稍後再試。")
 except Exception as e:
-    st.warning(f"天氣資料更新中，請稍後重新整理")
+    st.error(f"⚠️ 天氣資料載入失敗（錯誤原因：{e}）")
 
 st.divider()
 
@@ -187,7 +202,7 @@ for index, row in results.iterrows():
                 lat, lon = "22.3193", "114.1694"
                 try:
                     geo_url = f"https://openstreetmap.org{safe_name}+Hong+Kong&format=json&limit=1"
-                    geo_res = requests.get(geo_url, headers={"User-Agent": "HKHikingHelper/1.0"}, timeout=2).json()
+                    geo_res = requests.get(geo_url, headers={"User-Agent": "HKHikingHelper/1.0"}, timeout=3).json()
                     if geo_res:
                         lat, lon = geo_res[0]["lat"], geo_res[0]["lon"]
                 except Exception:
