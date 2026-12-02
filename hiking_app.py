@@ -28,15 +28,16 @@ st.caption("資料來源：Captain VL 隊長郊遊頻道 ｜ 香港天文台官�
 # --- 第一部分：香港未來九天天氣預報與出遊建議 ---
 st.subheader("🌤️ 香港未來九天天氣與出遊建議")
 
-@st.cache_data(ttl=1800)
+@st.cache_data(ttl=600)
 def fetch_hk_9day_forecast():
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-    
+    debug_logs = []
+
     # 1. 優先連線香港天文台官方 9 天天氣預報 Open Data API
     try:
         hko_url = "https://weather.gov.hk"
-        r = requests.get(hko_url, headers=headers, timeout=8)
-        if r.status_code == 200:
+        r = requests.get(hko_url, params={"dataType": "fnd", "lang": "tc"}, headers=headers, timeout=10)
+        if r.status_code == 200 and r.text.strip().startswith("{"):
             f_list = r.json().get("weatherForecast", [])
             if f_list:
                 result = []
@@ -52,44 +53,58 @@ def fetch_hk_9day_forecast():
                         "rain_prob": d.get("PSR", "低")
                     })
                 return result
-    except Exception:
-        pass
-
-    # 2. 雲端備援：Open-Meteo 抓取香港天文台（尖沙咀）未來 9 天預報
-    om_url = (
-        "https://open-meteo.com"
-        "?latitude=22.3019&longitude=114.1742"
-        "&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-        "&timezone=Asia%2FHong_Kong&forecast_days=9"
-    )
-    om = requests.get(om_url, headers=headers, timeout=8).json().get("daily", {})
-    weekdays_zh = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
-    times = om.get("time", [])
-    probs = om.get("precipitation_probability_max", [])
-    result = []
-    for i, d_str in enumerate(times):
-        dt = datetime.date.fromisoformat(d_str)
-        code = om["weathercode"][i]
-        prob = probs[i] if (i < len(probs) and probs[i] is not None) else 0
-        if code in (0, 1):
-            desc = "天晴乾燥，陽光充沛"
-        elif code in (2, 3):
-            desc = "大致多雲，間中有陽光"
-        elif code in (45, 48):
-            desc = "早晚有霧，能見度較低"
-        elif code in (51, 53, 55, 61, 63, 65, 80, 81, 82):
-            desc = "有驟雨，山路可能濕滑"
         else:
-            desc = "有狂風雷暴及大雨"
-        result.append({
-            "date": d_str,
-            "week": weekdays_zh[dt.weekday()],
-            "min_c": round(om["temperature_2m_min"][i]),
-            "max_c": round(om["temperature_2m_max"][i]),
-            "desc": desc,
-            "rain_prob": f"{prob}%"
-        })
-    return result
+            debug_logs.append(f"HKO 回傳異常 (HTTP {r.status_code}): {r.text[:80]}")
+    except Exception as e:
+        debug_logs.append(f"HKO 連線失敗: {e}")
+
+    # 2. 雲端備援：Open-Meteo 抓取香港（尖沙咀）未來 9 天預報
+    try:
+        om_url = "https://open-meteo.com"
+        om_params = {
+            "latitude": 22.3019,
+            "longitude": 114.1742,
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+            "timezone": "Asia/Hong_Kong",
+            "forecast_days": 9
+        }
+        r_om = requests.get(om_url, params=om_params, headers=headers, timeout=10)
+        if r_om.status_code == 200 and r_om.text.strip().startswith("{"):
+            om = r_om.json().get("daily", {})
+            weekdays_zh = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+            times = om.get("time", [])
+            probs = om.get("precipitation_probability_max", [])
+            codes = om.get("weather_code", [])
+            result = []
+            for i, d_str in enumerate(times):
+                dt = datetime.date.fromisoformat(d_str)
+                code = codes[i] if i < len(codes) else 0
+                prob = probs[i] if (i < len(probs) and probs[i] is not None) else 0
+                if code in (0, 1):
+                    desc = "天晴乾燥，陽光充沛"
+                elif code in (2, 3):
+                    desc = "大致多雲，間中有陽光"
+                elif code in (45, 48):
+                    desc = "早晚有霧，能見度較低"
+                elif code in (51, 53, 55, 61, 63, 65, 80, 81, 82):
+                    desc = "有驟雨，山路可能濕滑"
+                else:
+                    desc = "有狂風雷暴及大雨"
+                result.append({
+                    "date": d_str,
+                    "week": weekdays_zh[dt.weekday()],
+                    "min_c": round(om["temperature_2m_min"][i]),
+                    "max_c": round(om["temperature_2m_max"][i]),
+                    "desc": desc,
+                    "rain_prob": f"{prob}%"
+                })
+            return result
+        else:
+            debug_logs.append(f"Open-Meteo 回傳異常 (HTTP {r_om.status_code}): {r_om.text[:80]}")
+    except Exception as e:
+        debug_logs.append(f"Open-Meteo 連線失敗: {e}")
+
+    raise RuntimeError(" ｜ ".join(debug_logs))
 
 try:
     days_9 = fetch_hk_9day_forecast()
