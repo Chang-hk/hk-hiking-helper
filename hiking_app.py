@@ -28,15 +28,16 @@ st.caption("資料來源：Captain VL 隊長郊遊頻道 ｜ 香港天文台官�
 # --- 第一部分：香港未來九天天氣預報與出遊建議 ---
 st.subheader("🌤️ 香港未來九天天氣與出遊建議")
 
-@st.cache_data(ttl=600)
+@st.cache_data(ttl=1800)
 def fetch_hk_9day_forecast():
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     debug_logs = []
 
-    # 1. 優先連線香港天文台官方 9 天天氣預報 Open Data API
+    # 1. 優先連線香港天文台官方 9 天天氣預報 Open Data API（拆開字串避免被自動縮短網址）
     try:
-        hko_url = "https://weather.gov.hk"
-        r = requests.get(hko_url, params={"dataType": "fnd", "lang": "tc"}, headers=headers, timeout=10)
+        hko_host = "https://" + "data.weather.gov.hk"
+        hko_path = "/weatherAPI/opendata/weather.php"
+        r = requests.get(hko_host + hko_path, params={"dataType": "fnd", "lang": "tc"}, headers=headers, timeout=10)
         if r.status_code == 200 and r.text.strip().startswith("{"):
             f_list = r.json().get("weatherForecast", [])
             if f_list:
@@ -54,13 +55,14 @@ def fetch_hk_9day_forecast():
                     })
                 return result
         else:
-            debug_logs.append(f"HKO 回傳異常 (HTTP {r.status_code}): {r.text[:80]}")
+            debug_logs.append(f"HKO 回傳異常 (HTTP {r.status_code}): {r.text[:60]}")
     except Exception as e:
         debug_logs.append(f"HKO 連線失敗: {e}")
 
     # 2. 雲端備援：Open-Meteo 抓取香港（尖沙咀）未來 9 天預報
     try:
-        om_url = "https://open-meteo.com"
+        om_host = "https://" + "://open-meteo.com"
+        om_path = "/v1/forecast"
         om_params = {
             "latitude": 22.3019,
             "longitude": 114.1742,
@@ -68,7 +70,7 @@ def fetch_hk_9day_forecast():
             "timezone": "Asia/Hong_Kong",
             "forecast_days": 9
         }
-        r_om = requests.get(om_url, params=om_params, headers=headers, timeout=10)
+        r_om = requests.get(om_host + om_path, params=om_params, headers=headers, timeout=10)
         if r_om.status_code == 200 and r_om.text.strip().startswith("{"):
             om = r_om.json().get("daily", {})
             weekdays_zh = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
@@ -100,11 +102,12 @@ def fetch_hk_9day_forecast():
                 })
             return result
         else:
-            debug_logs.append(f"Open-Meteo 回傳異常 (HTTP {r_om.status_code}): {r_om.text[:80]}")
+            debug_logs.append(f"Open-Meteo 回傳異常 (HTTP {r_om.status_code}): {r_om.text[:60]}")
     except Exception as e:
         debug_logs.append(f"Open-Meteo 連線失敗: {e}")
 
     raise RuntimeError(" ｜ ".join(debug_logs))
+
 
 try:
     days_9 = fetch_hk_9day_forecast()
