@@ -28,7 +28,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=3600)
 def fetch_highlights():
     try:
         res = requests.post(API_URL, json={"action": "get_all_highlights", "key": API_KEY}, timeout=20).json()
@@ -110,7 +110,7 @@ with tab1:
     matched = df[df["quote"].str.contains(pattern, case=False, na=False, regex=True) |
                  df["book"].str.contains(pattern, case=False, na=False, regex=True)]
     st.info(f"共從 **{matched['book'].nunique()} 本不同書籍** 中串聯出 **{len(matched)} 則** 相近觀點：")
-    for _, r in matched.head(50).iterrows():
+    for _, r in matched.head(20).iterrows():
         render_card(r, "t1")
 
 with tab2:
@@ -141,7 +141,7 @@ with tab3:
         t_df = df[~(df["book"].str.contains(all_known, regex=True, na=False) |
                     df["quote"].str.contains(all_known, regex=True, na=False))]
     st.caption(f"此領域共收錄 **{len(t_df)} 則** 重點（涵蓋 {t_df['book'].nunique()} 本書）：")
-    for _, r in t_df.head(60).iterrows():
+    for _, r in t_df.head(20).iterrows():
         render_card(r, "t3")
 
 with tab4:
