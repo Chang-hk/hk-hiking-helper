@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="HK-Hiking-Helper-AutoGPX" xmlns="http://topografix.com">
+  <metadata><name>爛頭營二東（自製參考路線）</name></metadata>
+  <wpt lat="22.373900" lon="114.183300"><name>大東山入口</name></wpt>
+  <wpt lat="22.386100" lon="114.201400"><name>二東山</name></wpt>
+  <wpt lat="22.395800" lon="114.209700"><name>爛頭營</name></wpt>
+  <trk>
+    <name>爛頭營二東</name>
+    <trkseg>
+      <trkpt lat="22.373900" lon="114.183300"><ele>200</ele></trkpt>
+      <trkpt lat="22.386100" lon="114.201400"><ele>200</ele></trkpt>
+      <trkpt lat="22.395800" lon="114.209700"><ele>200</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

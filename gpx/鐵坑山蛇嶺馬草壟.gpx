@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="HK-Hiking-Helper-AutoGPX" xmlns="http://topografix.com">
+  <metadata><name>鐵坑山蛇嶺馬草壟（自製參考路線）</name></metadata>
+  <wpt lat="22.493100" lon="114.071900"><name>新田公共運輸交匯處</name></wpt>
+  <wpt lat="22.512300" lon="114.104200"><name>鐵坑山</name></wpt>
+  <wpt lat="22.523400" lon="114.115600"><name>蛇嶺</name></wpt>
+  <wpt lat="22.536200" lon="114.126100"><name>馬草壟</name></wpt>
+  <wpt lat="22.541100" lon="114.132400"><name>馬草壟小巴站</name></wpt>
+  <trk>
+    <name>鐵坑山蛇嶺馬草壟</name>
+    <trkseg>
+      <trkpt lat="22.493100" lon="114.071900"><ele>200</ele></trkpt>
+      <trkpt lat="22.512300" lon="114.104200"><ele>200</ele></trkpt>
+      <trkpt lat="22.523400" lon="114.115600"><ele>200</ele></trkpt>
+      <trkpt lat="22.536200" lon="114.126100"><ele>200</ele></trkpt>
+      <trkpt lat="22.541100" lon="114.132400"><ele>200</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
