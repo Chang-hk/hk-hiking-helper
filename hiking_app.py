@@ -23,7 +23,7 @@ h3 { font-size: 24px !important; }
 """, unsafe_allow_html=True)
 
 st.title("⛰️ 香港行山路線與未來九天天氣助手")
-st.caption("資料來源：Captain VL 隊長郊遊頻道 ｜ 香港天文台官方天氣預報")
+st.caption("資料來源：Captain VL 隊長郊遊頻道 ｜ ⛰️ 龍在山飛龍 ｜ 香港天文台官方天氣預報")
 
 # --- 第一部分：香港未來九天天氣預報與出遊建議 ---
 st.subheader("🌤️ 香港未來九天天氣與出遊建議")
@@ -33,7 +33,7 @@ def fetch_hk_9day_forecast():
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     debug_logs = []
 
-    # 1. 優先連線香港天文台官方 9 天天氣預報 Open Data API（拆開字串避免被自動縮短網址）
+    # 1. 優先連線香港天文台官方 9 天天氣預報 Open Data API
     try:
         hko_host = "https://" + "data.weather.gov.hk"
         hko_path = "/weatherAPI/opendata/weather.php"
@@ -61,7 +61,7 @@ def fetch_hk_9day_forecast():
 
     # 2. 雲端備援：Open-Meteo 抓取香港（尖沙咀）未來 9 天預報
     try:
-        om_host = "https://" + "://open-meteo.com"
+        om_host = "https://" + "https://open-meteo.com"
         om_path = "/v1/forecast"
         om_params = {
             "latitude": 22.3019,
@@ -145,19 +145,37 @@ except Exception as e:
 
 st.divider()
 
-# --- 第二部分：搜尋與日期排序 ---
+# --- 第二部分：頻道切換、搜尋與日期排序 ---
 try:
     df = pd.read_csv("hiking_trails.csv")
 except FileNotFoundError:
     st.error("⚠️ 找不到路線資料庫 hiking_trails.csv，請確認已上傳至 GitHub。")
     st.stop()
 
-st.subheader("🔍 搜尋與排序香港行山路線")
+st.subheader("🔍 搜尋與篩選行山路線")
 
 if "發布日期" not in df.columns:
     df["發布日期"] = "近期收錄"
 df["發布日期"] = df["發布日期"].fillna("近期收錄")
 df["排序用日期"] = pd.to_datetime(df["發布日期"], errors="coerce")
+
+# 頻道來源篩選列（與 iOS App 同步，分開檢視兩位隊長）
+is_dragon_series = df["路線名稱"].str.contains("【飛龍】|龍在山飛龍", na=False)
+total_cnt = len(df)
+captain_cnt = int((~is_dragon_series).sum())
+dragon_cnt = int(is_dragon_series.sum())
+
+channel_options = [
+    f"全部頻道 ({total_cnt})",
+    f"✅ Captain VL 隊長實走原版 ({captain_cnt})",
+    f"⛰️ 龍在山飛龍（自動生成參考軌跡） ({dragon_cnt})"
+]
+selected_channel = st.radio("📺 選擇行山頻道來源：", channel_options, horizontal=True)
+
+if selected_channel.startswith("✅"):
+    df = df[~is_dragon_series].copy()
+elif selected_channel.startswith("🐉"):
+    df = df[is_dragon_series].copy()
 
 col_search, col_sort = st.columns(2)
 with col_search:
@@ -172,7 +190,8 @@ with col_sort:
 if keyword.strip():
     mask = (
         df["路線名稱"].str.contains(keyword.strip(), case=False, na=False) |
-        df["地區關鍵字"].str.contains(keyword.strip(), case=False, na=False)
+        df["地區關鍵字"].str.contains(keyword.strip(), case=False, na=False) |
+        df["起步交通"].str.contains(keyword.strip(), case=False, na=False)
     )
     results = df[mask].copy()
 else:
@@ -181,37 +200,52 @@ else:
 is_asc = (sort_order == "🕰️ 較早發布排最前")
 results = results.sort_values(by="排序用日期", ascending=is_asc, na_position="last")
 
-st.write(f"📋 共顯示 **{len(results)}** 條香港行山路線：")
+st.write(f"📋 共顯示 **{len(results)}** 條行山路線：")
 
 # --- 第三部分：路線卡片列表 ---
 for index, row in results.iterrows():
+    raw_title = str(row['路線名稱']).strip()
+    is_dragon_row = ("【飛龍】" in raw_title) or ("龍在山飛龍" in raw_title)
+
     with st.container(border=True):
         col1, col2 = st.columns([3, 1])
 
         with col1:
-            st.markdown(f"### 🥾 {row['路線名稱']}")
+            st.markdown(f"### 🥾 {raw_title}")
             st.caption(f"📅 影片發布日期：{row['發布日期']} ｜ 📍 地區：{row['地區關鍵字']}")
             st.write(f"**難度：** {row['難度']} ｜ **預計時間：** {row['預計時間']}")
             st.write(f"🚌 **起步交通：** {row['起步交通']}")
             st.write(f"💡 **路線貼士：** {row['路線亮點與長輩貼士']}")
-            st.link_button("▶️ 觀看 Captain VL 隊長實地行山影片", str(row["YouTuber介紹連結"]))
+            btn_label = "▶️ 觀看【龍在山飛龍】行山影片" if is_dragon_row else "▶️ 觀看 Captain VL 隊長實地行山影片"
+            st.link_button(btn_label, str(row["YouTuber介紹連結"]))
 
         with col2:
-            safe_name = str(row['路線名稱']).strip().replace("/", "_").replace("\\", "_")
+            # 同時支援比對含前綴與去除【飛龍】前綴的實體 GPX 檔名
+            clean_title = raw_title.replace("【飛龍】", "").strip()
+            candidates = [
+                raw_title.replace("/", "_").replace("\\", "_"),
+                clean_title.replace("/", "_").replace("\\", "_")
+            ]
             matched_gpx = None
             if os.path.exists("gpx"):
                 for fname in os.listdir("gpx"):
-                    if fname.lower() == f"{safe_name.lower()}.gpx":
+                    if any(fname.lower() == f"{c.lower()}.gpx" for c in candidates):
                         matched_gpx = os.path.join("gpx", fname)
                         break
 
             if matched_gpx:
-                st.success("✅ **隊長實走原版完整軌跡**")
+                if is_dragon_row:
+                    st.info("⛰️ **已依影片途經地名自動生成多點 GPX 參考路線**")
+                    dl_label = "📥 下載自動生成 GPX（iPhone 專用）"
+                else:
+                    st.success("✅ **隊長實走原版完整軌跡**")
+                    dl_label = "📥 下載隊長原版 GPX（iPhone 專用）"
+
                 with open(matched_gpx, "rb") as f:
                     st.download_button(
-                        label="📥 下載隊長原版 GPX（iPhone 專用）",
+                        label=dl_label,
                         data=f,
-                        file_name=f"{safe_name}.gpx",
+                        file_name=f"{candidates[1]}.gpx",
                         mime="application/octet-stream",
                         key=f"gpx_{index}"
                     )
@@ -219,28 +253,36 @@ for index, row in results.iterrows():
                 st.info("ℹ️ **影片未提供 QR Code，已參考影片介紹自動生成 GPX 參考點**")
                 lat, lon = "22.3193", "114.1694"
                 try:
-                    geo_url = f"https://openstreetmap.org{safe_name}+Hong+Kong&format=json&limit=1"
-                    geo_res = requests.get(geo_url, headers={"User-Agent": "HKHikingHelper/1.0"}, timeout=3).json()
+                    nom_url = "https://" + "nominatim.openstreetmap.org/search"
+                    geo_res = requests.get(
+                        nom_url,
+
+
+                        params={"q": f"{clean_title} Hong Kong", "format": "json", "limit": 1},
+                        headers={"User-Agent": "HKHikingHelper/1.0"},
+                        timeout=3
+                    ).json()
                     if geo_res:
                         lat, lon = geo_res[0]["lat"], geo_res[0]["lon"]
                 except Exception:
                     pass
 
+                gpx_ns = "http://" + "https://topografix.com"
                 fallback_gpx = f'''<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Captain VL Hiking Helper" xmlns="http://topografix.com">
+<gpx version="1.1" creator="Captain VL Hiking Helper" xmlns="{gpx_ns}">
   <metadata>
-    <name>{safe_name}（參考路線）</name>
+    <name>{clean_title}（參考路線）</name>
     <desc>{row['起步交通']}｜{row['路線亮點與長輩貼士']}</desc>
   </metadata>
   <wpt lat="{lat}" lon="{lon}">
-    <name>{safe_name}（影片介紹參考地標）</name>
+    <name>{clean_title}（影片介紹參考地標）</name>
     <desc>起步交通：{row['起步交通']}｜貼士：{row['路線亮點與長輩貼士']}</desc>
   </wpt>
 </gpx>'''
                 st.download_button(
                     label="📥 下載參考介紹 GPX（iPhone 專用）",
                     data=fallback_gpx.encode("utf-8"),
-                    file_name=f"{safe_name}_參考路線.gpx",
+                    file_name=f"{clean_title}_參考路線.gpx",
                     mime="application/octet-stream",
                     key=f"fb_gpx_{index}"
                 )
