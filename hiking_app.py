@@ -172,9 +172,9 @@ channel_options = [
 ]
 selected_channel = st.radio("📺 選擇行山頻道來源：", channel_options, horizontal=True)
 
-if selected_channel.startswith("✅"):
+if "Captain VL" in selected_channel:
     df = df[~is_dragon_series].copy()
-elif selected_channel.startswith("🧭"):
+elif "龍在山飛龍" in selected_channel:
     df = df[is_dragon_series].copy()
 
 col_search, col_sort = st.columns(2)
