@@ -23,7 +23,7 @@ h3 { font-size: 24px !important; }
 """, unsafe_allow_html=True)
 
 st.title("⛰️ 香港行山路線與未來九天天氣助手")
-st.caption("資料來源：Captain VL 隊長郊遊頻道 ｜ ⛰️ 龍在山飛龍 ｜ 香港天文台官方天氣預報")
+st.caption("資料來源：Captain VL 隊長郊遊頻道 ｜ 🧭 龍在山飛龍 ｜ 香港天文台官方天氣預報")
 
 # --- 第一部分：香港未來九天天氣預報與出遊建議 ---
 st.subheader("🌤️ 香港未來九天天氣與出遊建議")
@@ -160,7 +160,7 @@ df["發布日期"] = df["發布日期"].fillna("近期收錄")
 df["排序用日期"] = pd.to_datetime(df["發布日期"], errors="coerce")
 
 # 頻道來源篩選列（與 iOS App 同步，分開檢視兩位隊長）
-is_dragon_series = df["路線名稱"].str.contains("【飛龍】|龍在山飛龍", na=False)
+is_dragon_series = df["路線名稱"].str.contains("🧭 龍在山飛龍", na=False)
 total_cnt = len(df)
 captain_cnt = int((~is_dragon_series).sum())
 dragon_cnt = int(is_dragon_series.sum())
@@ -168,7 +168,7 @@ dragon_cnt = int(is_dragon_series.sum())
 channel_options = [
     f"全部頻道 ({total_cnt})",
     f"✅ Captain VL 隊長實走原版 ({captain_cnt})",
-    f"⛰️ 龍在山飛龍（自動生成參考軌跡） ({dragon_cnt})"
+    f"🧭 龍在山飛龍（自動生成參考軌跡） ({dragon_cnt})"
 ]
 selected_channel = st.radio("📺 選擇行山頻道來源：", channel_options, horizontal=True)
 
@@ -216,7 +216,7 @@ for index, row in results.iterrows():
             st.write(f"**難度：** {row['難度']} ｜ **預計時間：** {row['預計時間']}")
             st.write(f"🚌 **起步交通：** {row['起步交通']}")
             st.write(f"💡 **路線貼士：** {row['路線亮點與長輩貼士']}")
-            btn_label = "▶️ 觀看【龍在山飛龍】行山影片" if is_dragon_row else "▶️ 觀看 Captain VL 隊長實地行山影片"
+            btn_label = "▶️ 🧭 龍在山飛龍】行山影片" if is_dragon_row else "▶️ 觀看 Captain VL 隊長實地行山影片"
             st.link_button(btn_label, str(row["YouTuber介紹連結"]))
 
         with col2:
