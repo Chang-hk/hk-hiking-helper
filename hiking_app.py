@@ -216,7 +216,7 @@ for index, row in results.iterrows():
             st.write(f"**難度：** {row['難度']} ｜ **預計時間：** {row['預計時間']}")
             st.write(f"🚌 **起步交通：** {row['起步交通']}")
             st.write(f"💡 **路線貼士：** {row['路線亮點與長輩貼士']}")
-            btn_label = "▶️ 🧭 龍在山飛龍】行山影片" if is_dragon_row else "▶️ 觀看 Captain VL 隊長實地行山影片"
+            btn_label = "▶️ 觀看 🧭 龍在山飛龍 行山影片" if is_dragon_row else "▶️ 觀看 Captain VL 隊長實地行山影片"
             st.link_button(btn_label, str(row["YouTuber介紹連結"]))
 
         with col2:
