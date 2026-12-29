@@ -160,7 +160,7 @@ df["發布日期"] = df["發布日期"].fillna("近期收錄")
 df["排序用日期"] = pd.to_datetime(df["發布日期"], errors="coerce")
 
 # 頻道來源篩選列（與 iOS App 同步，分開檢視兩位隊長）
-is_dragon_series = df["路線名稱"].str.contains("🧭 龍在山飛龍", na=False)
+is_dragon_series = df["路線名稱"].str.contains("【飛龍】", na=False)
 total_cnt = len(df)
 captain_cnt = int((~is_dragon_series).sum())
 dragon_cnt = int(is_dragon_series.sum())
