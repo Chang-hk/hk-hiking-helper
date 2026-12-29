@@ -1,0 +1,51 @@
+name: Auto Sync HK Hiking Trails
+
+on:
+  schedule:
+    # UTC 01:00 = 香港時間 09:00；UTC 13:00 = 香港時間 21:00
+    - cron: '0 1,13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-trails:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. 檢出最新倉庫檔案
+        uses: actions/checkout@v4
+
+      - name: 2. 安裝 Python 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 3. 安裝 yt-dlp 與掃描依賴套件
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libzbar0 ffmpeg
+          pip install -U yt-dlp requests pandas opencv-python-headless pyzbar
+
+      - name: 4. 執行 Captain VL 路線更新與 QR Code 掃描
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          python3 auto_update.py || true
+          python3 auto_qr_gpx.py || true
+
+      - name: 5. 執行【龍在山飛龍】自動生成 GPX
+        run: |
+          python3 dragon_trail_auto_gpx.py || true
+
+      - name: 6. 自動提交並推送至 GitHub
+        run: |
+          git config --local user.email "github-actions[bot]@https://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add hiking_trails.csv gpx/*.gpx .qr_scanned_ids 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Cloud Auto-Sync: $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push
+          else
+            echo "雲端檢查完畢，目前無新影片。"
+          fi
